@@ -1,0 +1,42 @@
+import { test, expect, type Page } from '@playwright/test'
+
+async function addAssignment(page: Page, title: string, due: string) {
+  await page.getByLabel('Assignment', { exact: true }).fill(title)
+  await page.getByLabel('Subject', { exact: true }).fill('Mathematics')
+  await page.getByLabel('Due date', { exact: true }).fill(due)
+  await page.getByRole('button', { name: 'Add assignment' }).click()
+}
+test('dashboard loads without assignments', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Study dashboard' })).toBeVisible()
+  await expect(page.getByText('No assignments here yet.')).toBeVisible()
+})
+test('add, sort, complete, filter, persist and delete assignments', async ({ page }) => {
+  await page.goto('/')
+  await addAssignment(page, 'Later assignment', '2027-01-20')
+  await addAssignment(page, 'Earlier assignment', '2027-01-10')
+  const items = page.getByRole('listitem')
+  await expect(items).toHaveCount(2)
+  await expect(items.first()).toContainText('Earlier assignment')
+  await page.getByRole('checkbox', { name: 'Completion status for Earlier assignment' }).check()
+  await page.getByRole('button', { name: 'Completed', exact: true }).click()
+  await expect(items).toHaveCount(1)
+  await expect(items.first()).toContainText('Earlier assignment')
+  await page.getByRole('button', { name: 'Pending', exact: true }).click()
+  await expect(items).toHaveCount(1)
+  await expect(items.first()).toContainText('Later assignment')
+  await page.reload()
+  await expect(items).toHaveCount(2)
+  await expect(page.getByRole('checkbox', { name: 'Completion status for Earlier assignment' })).toBeChecked()
+  await page.getByRole('button', { name: 'Delete Earlier assignment' }).click()
+  await expect(items).toHaveCount(1)
+  await page.reload()
+  await expect(items).toHaveCount(1)
+  await expect(items.first()).toContainText('Later assignment')
+})
+test('dashboard fits a mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Add assignment' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
